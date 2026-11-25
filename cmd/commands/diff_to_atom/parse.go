@@ -108,7 +108,7 @@ func getRawFileDiffBlocks(rawFileDiff string) ([]string, error) {
 	result := []string{}
 
 	splittedDiff := strings.Split(rawFileDiff, "\n")
-	if len(splittedDiff) == 0 {
+	if len(splittedDiff) == 1 && splittedDiff[0] == "" {
 		return nil, fmt.Errorf("attempted to parse an empty file diff block")
 	}
 

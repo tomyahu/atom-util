@@ -6,7 +6,21 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-var gitDiffExample = `a89ba56 (HEAD -> master) test
+type parseDiffFileTestStruct struct {
+	id          string
+	param1      string
+	expected1   *GitDiff
+	expectedErr bool
+	errContains string
+	verify      func(t *testing.T, res *GitDiff)
+}
+
+func TestParseDiffFile(t *testing.T) {
+	tests := []parseDiffFileTestStruct{
+		// c happy path
+		{
+			id: "happy path",
+			param1: `a89ba56 (HEAD -> master) test
 diff --git a/cmd/app.go b/cmd/app.go
 index 67adf1c..4b017b7 100644
 --- a/cmd/app.go
@@ -25,9 +39,21 @@ index 2975a7a..466e01a 100644
 +// hello
 @@ -80,0 +82 @@ var FindCommand = &cli.Command{
 +			// hello 2
-`
+`,
+			verify: func(t *testing.T, res *GitDiff) {
+				modifiedFiles := res.ModifiedFiles
+				assert.Len(t, modifiedFiles, 2)
+				assert.False(t, modifiedFiles[0].IsNewFile)
+				assert.False(t, modifiedFiles[1].IsNewFile)
 
-var gitDiffExample2 = `32133fb feat created migration file
+				assert.Equal(t, "cmd/app.go", modifiedFiles[0].TargetFile)
+				assert.Equal(t, "cmd/commands/find.go", modifiedFiles[1].TargetFile)
+			},
+		},
+		// c diff with new file
+		{
+			id: "happy path",
+			param1: `32133fb feat created migration file
 diff --git a/migrations/001_my_table.yaml b/migrations/001_my_table.yaml
 new file mode 100644
 index 0000000..f884b19
@@ -44,30 +70,111 @@ index 0000000..f884b19
 +    - name: myfield3
 +      type: String
 \ No newline at end of file
-`
+`,
+			verify: func(t *testing.T, res *GitDiff) {
+				modifiedFiles := res.ModifiedFiles
+				assert.Len(t, modifiedFiles, 1)
+				assert.True(t, modifiedFiles[0].IsNewFile)
+				assert.Equal(t, "migrations/001_my_table.yaml", modifiedFiles[0].TargetFile)
+			},
+		},
+		// c return error when block is malformed
+		{
+			id: "return error when block is malformed",
+			param1: `a89ba56 (HEAD -> master) test
+diff --git a/cmd/app.go b/cmd/app.go
+index 67adf1c..4b017b7 100644
+--- a/cmd/app.go
++++ b/cmd/app.go
+@@ -7,0 @@ import (
++// goodbye
+`,
+			expectedErr: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.id, func(t *testing.T) {
+			res, err := ParseDiffFile(tt.param1)
 
-var gitDiffBlocksExample = `@@ -7,0 +8 @@ import (
+			if tt.expectedErr {
+				assert.Error(t, err)
+				assert.ErrorContains(t, err, tt.errContains)
+				assert.Nil(t, res)
+				return
+			}
+
+			assert.NoError(t, err)
+			tt.verify(t, res)
+		})
+	}
+}
+
+type parseFileDiffBlocksTestStruct struct {
+	id            string
+	param1        string
+	expected_res1 []GitDiffBlock
+	expected_err  bool
+	errContains   string
+}
+
+func TestParseFileDiffBlocks(t *testing.T) {
+	testCases := []parseFileDiffBlocksTestStruct{
+		// c test many blocks
+		{
+			id: "test many blocks",
+			param1: `@@ -7,0 +8 @@ import (
 +// goodbye
 @@ -16,0 +18 @@ func App() *cli.Command {
 +	// hello
 @@ -18,0 +21,2 @@ func App() *cli.Command {
 +	// hello 2
 +	// hello 2
-`
-
-var gitDiffBlocksExample2 = `@@ -7,0 +8 @@ import (
-+// goodbye
-@@ -16,0 +18 @@ func App() *cli.Command {
-+	// hello
-@@ -18,0 +21,5 @@ func App() *cli.Command {
+`,
+			expected_res1: []GitDiffBlock{
+				{
+					OldStartLine: 7,
+					Body:         `// goodbye`,
+				},
+				{
+					OldStartLine: 16,
+					Body:         `	// hello`,
+				},
+				{
+					OldStartLine: 18,
+					Body: `	// hello 2
+	// hello 2`,
+				},
+			},
+		},
+		// c test block with sub blocks
+		{
+			id: "test block with sub blocks",
+			param1: `@@ -18,0 +21,5 @@ func App() *cli.Command {
 +	// hello 2
  	
 +	// hello 2
  	
 +	// hello 2
-`
-
-var gitDiffBlocksExample3 = `@@ -11,9 +11,11 @@ func App() *cli.Command {
+`,
+			expected_res1: []GitDiffBlock{
+				{
+					OldStartLine: 18,
+					Body:         `	// hello 2`,
+				},
+				{
+					OldStartLine: 19,
+					Body:         `	// hello 2`,
+				},
+				{
+					OldStartLine: 20,
+					Body:         `	// hello 2`,
+				},
+			},
+		},
+		// c test big block with two sub blocks in between
+		{
+			id: "test big block with two sub blocks in between",
+			param1: `@@ -11,9 +11,11 @@ func App() *cli.Command {
  			commands.FindCommand,
  			commands.InsertCommand,
  			commands.DiffToAtomCommand,
@@ -78,9 +185,22 @@ var gitDiffBlocksExample3 = `@@ -11,9 +11,11 @@ func App() *cli.Command {
 +	// Adding a comment here
  
  	return commands
- }`
-
-var gitDiffBlocksExample4 = `@@ -0,0 +1,9 @@
+ }`,
+			expected_res1: []GitDiffBlock{
+				{
+					OldStartLine: 14,
+					Body:         `			commands.MyCommandCommand,`,
+				},
+				{
+					OldStartLine: 17,
+					Body:         `	// Adding a comment here`,
+				},
+			},
+		},
+		// c test new file without new line
+		{
+			id: "test new file without new line",
+			param1: `@@ -0,0 +1,9 @@
 +model:
 +  name: my_awesome_model
 +  fields:
@@ -91,82 +211,11 @@ var gitDiffBlocksExample4 = `@@ -0,0 +1,9 @@
 +    - name: myfield3
 +      type: String
 \ No newline at end of file
-`
-
-func TestParse(t *testing.T) {
-	diff, err := ParseDiffFile(gitDiffExample)
-	assert.NoError(t, err)
-	assert.Len(t, diff.ModifiedFiles, 2)
-}
-
-func TestParseCase2(t *testing.T) {
-	diff, err := ParseDiffFile(gitDiffExample2)
-	assert.NoError(t, err)
-	assert.Len(t, diff.ModifiedFiles, 1)
-}
-
-func TestRawFileDiffBlocks(t *testing.T) {
-	result, err := getRawFileDiffBlocks(gitDiffBlocksExample2)
-	assert.NoError(t, err)
-	assert.Len(t, result, 3)
-}
-
-func TestBlockParse(t *testing.T) {
-	values, err := parseFileDiffBlocks(gitDiffBlocksExample)
-	assert.NoError(t, err)
-	assert.Len(t, values, 3)
-
-	value1 := values[0]
-	value2 := values[1]
-	value3 := values[2]
-
-	assert.Equal(t, 7, value1.OldStartLine)
-	assert.Equal(t, 16, value2.OldStartLine)
-	assert.Equal(t, 18, value3.OldStartLine)
-
-	assert.Equal(t, "// goodbye", value1.Body)
-	assert.Equal(t, "\t// hello", value2.Body)
-	assert.Equal(t, "\t// hello 2\n\t// hello 2", value3.Body)
-}
-
-func TestBlockParseSubBlocks(t *testing.T) {
-	values, err := parseFileDiffBlocks(gitDiffBlocksExample2)
-	assert.NoError(t, err)
-	assert.Len(t, values, 5)
-
-	value1 := values[0]
-	value2 := values[1]
-	value3 := values[2]
-	value4 := values[3]
-	value5 := values[4]
-
-	assert.Equal(t, 7, value1.OldStartLine)
-	assert.Equal(t, 16, value2.OldStartLine)
-	assert.Equal(t, 18, value3.OldStartLine)
-	assert.Equal(t, 19, value4.OldStartLine)
-	assert.Equal(t, 20, value5.OldStartLine)
-}
-
-func TestBlockParseBigBlock(t *testing.T) {
-	values, err := parseFileDiffBlocks(gitDiffBlocksExample3)
-	assert.NoError(t, err)
-	assert.Len(t, values, 2)
-
-	value1 := values[0]
-	value2 := values[1]
-
-	assert.Equal(t, 14, value1.OldStartLine)
-	assert.Equal(t, 17, value2.OldStartLine)
-}
-
-func TestBlockParseBlockWithHyphens(t *testing.T) {
-	values, err := parseFileDiffBlocks(gitDiffBlocksExample4)
-	assert.NoError(t, err)
-	assert.Len(t, values, 1)
-
-	value := values[0]
-
-	expected := `model:
+`,
+			expected_res1: []GitDiffBlock{
+				{
+					OldStartLine: 0,
+					Body: `model:
   name: my_awesome_model
   fields:
     - name: myfield1
@@ -174,6 +223,126 @@ func TestBlockParseBlockWithHyphens(t *testing.T) {
     - name: myfield2
       type: String
     - name: myfield3
-      type: String`
-	assert.Equal(t, expected, value.Body)
+      type: String`,
+				},
+			},
+		},
+		// c return error when given empty content
+		{
+			id:           "return error when given empty content",
+			param1:       ``,
+			expected_err: true,
+		},
+		// c return error when invalid header
+		{
+			id:           "return error when invalid header",
+			param1:       `something`,
+			expected_err: true,
+		},
+		// c return error when invalid header has no after diff stats
+		{
+			id: "return error when invalid header has no after diff stats",
+			param1: `@@ -7,0 @@ import (
++// goodbye
+`,
+			expected_err: true,
+		},
+		// c return error when invalid header has no number stats
+		{
+			id: "return error when invalid header has no number stats",
+			param1: `@@ @@ import (
++// goodbye
+`,
+			expected_err: true,
+		},
+	}
+
+	for _, test := range testCases {
+		t.Run(test.id, func(t *testing.T) {
+			res, err := parseFileDiffBlocks(test.param1)
+
+			if test.expected_err {
+				assert.Error(t, err)
+				assert.ErrorContains(t, err, test.errContains)
+				assert.Len(t, res, 0)
+				return
+			}
+
+			assert.NoError(t, err)
+			assert.Len(t, res, len(test.expected_res1))
+
+			for i, result := range res {
+				assert.Equal(t, test.expected_res1[i], result)
+			}
+		})
+	}
+}
+
+type getRawFileDiffBlocksTestStruct struct {
+	id           string
+	param1       string
+	expectedRes1 []string
+	expectedErr  bool
+	errContains  string
+}
+
+func TestRawFileDiffBlocks(t *testing.T) {
+	tests := []getRawFileDiffBlocksTestStruct{
+		// c 3 blocks
+		{
+			id: "3 blocks",
+			param1: `@@ -7,0 +8 @@ import (
++// goodbye
+@@ -16,0 +18 @@ func App() *cli.Command {
++	// hello
+@@ -18,0 +21,2 @@ func App() *cli.Command {
++	// hello 2
++	// hello 2
+`,
+			expectedRes1: []string{
+				`@@ -7,0 +8 @@ import (
++// goodbye`,
+				`@@ -16,0 +18 @@ func App() *cli.Command {
++	// hello`,
+				`@@ -18,0 +21,2 @@ func App() *cli.Command {
++	// hello 2
++	// hello 2
+`,
+			},
+		},
+		// c return error when empty
+		{
+			id:          "return error when empty",
+			param1:      "",
+			expectedErr: true,
+			errContains: "attempted to parse an empty file diff block",
+		},
+		// c return error when parsing something other than a diff block
+		{
+			id:          "return error when parsing something other than a diff block",
+			param1:      "something",
+			expectedErr: true,
+			errContains: "first line of block is not a header block line",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.id, func(t *testing.T) {
+			res, err := getRawFileDiffBlocks(tt.param1)
+
+			if tt.expectedErr {
+				assert.Error(t, err)
+				assert.ErrorContains(t, err, tt.errContains)
+				assert.Len(t, res, 0)
+				return
+			}
+
+			assert.NoError(t, err)
+			assert.Len(t, res, len(tt.expectedRes1))
+
+			for i, result := range res {
+				assert.Equal(t, tt.expectedRes1[i], result)
+			}
+		})
+	}
 }

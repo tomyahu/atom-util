@@ -21,7 +21,7 @@ lint-fix:
 	$(BIN)/golangci-lint fmt
 
 test:
-	go test ./...
+	go test -coverprofile=go-cover ./...
 
 run:
 	go run .
