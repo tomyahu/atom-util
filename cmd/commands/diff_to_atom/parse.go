@@ -62,9 +62,7 @@ func parseFileDiffBlocks(gitDiffFileBody string) ([]GitDiffBlock, error) {
 			return nil, fmt.Errorf("could not extract old start block: %w", err)
 		}
 
-		for _, parsedBlock := range parseBlockBody(blockLines[1:], oldStartBlock) {
-			result = append(result, parsedBlock)
-		}
+		result = append(result, parseBlockBody(blockLines[1:], oldStartBlock)...)
 	}
 
 	return result, nil

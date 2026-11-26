@@ -9,7 +9,6 @@ import (
 type parseDiffFileTestStruct struct {
 	id          string
 	param1      string
-	expected1   *GitDiff
 	expectedErr bool
 	errContains string
 	verify      func(t *testing.T, res *GitDiff)

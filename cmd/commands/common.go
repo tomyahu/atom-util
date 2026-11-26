@@ -2,7 +2,7 @@ package commands
 
 import (
 	"fmt"
-	"os"
+	"io"
 	"strings"
 )
 
@@ -28,10 +28,10 @@ OPTIONS:{{template "visibleFlagCategoryTemplate" .}}{{else if .VisibleFlags}}
 OPTIONS:{{template "visibleFlagTemplate" .}}{{end}}
 `
 
-func insertTextAtFileLine(text string, filename string, line int, insertBeforeLine bool) error {
-	targetOriginalData, err := os.ReadFile(filename)
+func insertTextAtFileLine(text string, file io.ReadWriter, line int, insertBeforeLine bool) error {
+	targetOriginalData, err := io.ReadAll(file)
 	if err != nil {
-		return fmt.Errorf("could not open target file '%s': %w", filename, err)
+		return fmt.Errorf("could not read from target file: %w", err)
 	}
 	splittedTargetOriginalData := strings.Split(string(targetOriginalData), "\n")
 
@@ -56,9 +56,9 @@ func insertTextAtFileLine(text string, filename string, line int, insertBeforeLi
 		}
 	}
 
-	err = os.WriteFile(filename, []byte(strings.Join(result, "\n")), 0644)
+	_, err = io.WriteString(file, strings.Join(result, "\n"))
 	if err != nil {
-		return fmt.Errorf("failed to override target file '%s': %w", filename, err)
+		return fmt.Errorf("failed to override target file: %w", err)
 	}
 
 	return nil

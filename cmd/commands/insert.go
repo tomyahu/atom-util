@@ -53,7 +53,7 @@ var InsertCommand = &cli.Command{
 	},
 	Action: func(ctx context.Context, cmd *cli.Command) error {
 		sourceFile := cmd.StringArg("source_file")
-		targetFile := cmd.StringArg("target_file")
+		targetFilePath := cmd.StringArg("target_file")
 		line := cmd.IntArg("line_number")
 
 		dataToInsert := sourceFile
@@ -65,7 +65,12 @@ var InsertCommand = &cli.Command{
 			dataToInsert = string(data)
 		}
 
-		err := insertTextAtFileLine(dataToInsert, targetFile, line, cmd.Bool("insert_before_line"))
+		targetFile, err := os.OpenFile(targetFilePath, os.O_RDWR, os.ModePerm)
+		if err != nil {
+			return fmt.Errorf("could not open file '%s': %w", targetFilePath, err)
+		}
+
+		err = insertTextAtFileLine(dataToInsert, targetFile, line, cmd.Bool("insert_before_line"))
 		if err != nil {
 			return err
 		}
