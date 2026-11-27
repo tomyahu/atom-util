@@ -5,6 +5,16 @@
 			"label": "Add Command",
 			"type": "shell",
 			"command": "copier copy --trust --defaults --ask command_name --ask command_description .atoms/add_sub_command ."
-		}
+		},
+		{
+			"label": "Create Test File from file",
+			"type": "shell",
+			"command": [
+				"TMPFILE=$(mktemp -p .);",
+				"auto-test-cli parse ${input:input_file} $TMPFILE;",
+				"copier copy --trust --answers-file $TMPFILE .atoms/test_file .;",
+				"rm $TMPFILE;"
+			]
+		},
 	]
 }

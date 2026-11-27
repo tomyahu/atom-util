@@ -1,0 +1,5 @@
+package_folder_path:
+  type: str
+  help: >
+    The folder of the package to create the tests into
+  ask: true
