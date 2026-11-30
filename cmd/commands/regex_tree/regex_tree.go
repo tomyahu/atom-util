@@ -88,7 +88,7 @@ func getListOneMatch(regex *regexp.Regexp, content string) ([]string, error) {
 // Gets all the matches for a complete regex in the content
 func getValueManyMatches(regex *regexp.Regexp, content string) ([]string, error) {
 	if regex.NumSubexp() > 0 {
-		return nil, fmt.Errorf("found sub_expressions in regex that is meant to be interpreted as value:")
+		return nil, fmt.Errorf("found sub_expressions in regex that is meant to be interpreted as value")
 	}
 
 	result := regex.FindAllString(content, -1)
@@ -98,7 +98,7 @@ func getValueManyMatches(regex *regexp.Regexp, content string) ([]string, error)
 // Gets the first match of a complete regex in the content
 func getValueOneMatch(regex *regexp.Regexp, content string) (string, error) {
 	if regex.NumSubexp() > 0 {
-		return "", fmt.Errorf("found sub_expressions in regex that is meant to be interpreted as value:")
+		return "", fmt.Errorf("found sub_expressions in regex that is meant to be interpreted as value")
 	}
 
 	result := regex.FindString(content)
