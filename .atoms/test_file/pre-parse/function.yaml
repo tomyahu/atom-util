@@ -1,0 +1,10 @@
+functions:
+  regex: func (?P<name>[\w\d_]+)\((?P<arguments>.*)\)\s+\(?(?P<return_values>[\w\d\.\[\]\*,\s{}]+)\)?\s*{
+  match_all: true
+  children:
+    arguments:
+      regex: (?P<name>[\w\d_]+) +(?P<type>[\w\d\[\]\.\*_]+)
+      match_all: true
+    return_values:
+      regex: (?P<type>[\w\d\[\]\.\*_{}]+)
+      match_all: true
