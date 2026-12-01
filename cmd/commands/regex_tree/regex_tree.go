@@ -59,7 +59,7 @@ func getListManyMatches(regex *regexp.Regexp, content string) ([][]string, error
 
 	for _, match := range matches {
 		element := []string{}
-		for i := 1; i < len(matches); i++ {
+		for i := 1; i < len(match); i++ {
 			element = append(element, match[i])
 		}
 
@@ -79,7 +79,7 @@ func getListOneMatch(regex *regexp.Regexp, content string) ([]string, error) {
 
 	match := regex.FindStringSubmatch(content)
 	for i := 1; i < len(match); i++ {
-		result = append(match, match[i])
+		result = append(result, match[i])
 	}
 
 	return result, nil
@@ -92,6 +92,9 @@ func getValueManyMatches(regex *regexp.Regexp, content string) ([]string, error)
 	}
 
 	result := regex.FindAllString(content, -1)
+	if result == nil {
+		result = []string{}
+	}
 	return result, nil
 }
 
@@ -181,14 +184,21 @@ func parseNode(node RegexTreeNode, content string) (interface{}, error) {
 		matches := regex.FindAllStringSubmatch(content, -1)
 		for _, match := range matches {
 			element := map[string]interface{}{}
-			for name, child := range node.Children {
+
+			for _, name := range names {
 				index := regex.SubexpIndex(name)
 				if index == -1 {
-					fmt.Printf("could not find value for group '%s' in regex '%s'", name, regex.String())
+					fmt.Printf("internal error: could not find value for group '%s' in regex '%s'", name, regex.String())
 					continue
 				}
 
 				newContent := match[index]
+				child, ok := node.Children[name]
+				if !ok {
+					element[name] = newContent
+					continue
+				}
+
 				val, err := parseNode(child, newContent)
 				if err != nil {
 					return nil, fmt.Errorf("could not parse node: %w", err)

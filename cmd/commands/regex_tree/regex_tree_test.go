@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"go.yaml.in/yaml/v3"
 )
 
 type getDictManyMatchesTestStruct struct {
@@ -197,7 +198,60 @@ func TestGetListManyMatches(t *testing.T) {
 		assert.Equal(t, testCase.expected1, result1)
 	}
 
-	tests := []getListManyMatchesTestStruct{}
+	tests := []getListManyMatchesTestStruct{
+		// c one group, one match
+		{
+			id:         "one group, one match",
+			argRegex:   regexp.MustCompile(`([\w\d_]+) pesos`),
+			argContent: `wena besos, hola pesos`,
+			expected1: [][]string{
+				{"hola"},
+			},
+		},
+		// c two groups, one match
+		{
+			id:         "two groups, one match",
+			argRegex:   regexp.MustCompile(`([\w\d_]+) (pesos)`),
+			argContent: `wena besos, hola pesos`,
+			expected1: [][]string{
+				{"hola", "pesos"},
+			},
+		},
+		// c one group, two matches
+		{
+			id:         "one group, two matches",
+			argRegex:   regexp.MustCompile(`([\w\d_]+) pesos`),
+			argContent: `wena pesos, hola pesos`,
+			expected1: [][]string{
+				{"wena"},
+				{"hola"},
+			},
+		},
+		// c two groups, two matches
+		{
+			id:         "two groups, two matches",
+			argRegex:   regexp.MustCompile(`([\w\d_]+) (pesos)`),
+			argContent: `wena pesos, hola pesos`,
+			expected1: [][]string{
+				{"wena", "pesos"},
+				{"hola", "pesos"},
+			},
+		},
+		// c no matches
+		{
+			id:         "no matches",
+			argRegex:   regexp.MustCompile(`([\w\d_]+) (pesos)`),
+			argContent: `wena besos, hola besos`,
+			expected1:  [][]string{},
+		},
+		// c error on named groups
+		{
+			id:          "error on named groups",
+			argRegex:    regexp.MustCompile(`(?P<hello>[\w\d_]+) (pesos)`),
+			argContent:  `wena besos, hola besos`,
+			expectedErr: true,
+		},
+	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
 			res1, err := getListManyMatches(tt.argRegex, tt.argContent)
@@ -233,7 +287,36 @@ func TestGetListOneMatch(t *testing.T) {
 		assert.Equal(t, testCase.expected1, result1)
 	}
 
-	tests := []getListOneMatchTestStruct{}
+	tests := []getListOneMatchTestStruct{
+		// c match one group
+		{
+			id:         "match one group",
+			argRegex:   regexp.MustCompile(`([\w\d_]+) pesos`),
+			argContent: `wena pesos, hola pesos`,
+			expected1:  []string{"wena"},
+		},
+		// c match two groups
+		{
+			id:         "match two groups",
+			argRegex:   regexp.MustCompile(`([\w\d_]+) (pesos)`),
+			argContent: `wena pesos, hola pesos`,
+			expected1:  []string{"wena", "pesos"},
+		},
+		// c no matches
+		{
+			id:         "no matches",
+			argRegex:   regexp.MustCompile(`([\w\d_]+) (pesos)`),
+			argContent: `wena besos, hola besos`,
+			expected1:  []string{},
+		},
+		// c error on named groups
+		{
+			id:          "error on named groups",
+			argRegex:    regexp.MustCompile(`(?P<hello>[\w\d_]+) (pesos)`),
+			argContent:  `wena besos, hola besos`,
+			expectedErr: true,
+		},
+	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
 			res1, err := getListOneMatch(tt.argRegex, tt.argContent)
@@ -269,7 +352,50 @@ func TestGetValueManyMatches(t *testing.T) {
 		assert.Equal(t, testCase.expected1, result1)
 	}
 
-	tests := []getValueManyMatchesTestStruct{}
+	tests := []getValueManyMatchesTestStruct{
+		// c many matches
+		{
+			id:         "many matches",
+			argRegex:   regexp.MustCompile(`[\w\d_]+`),
+			argContent: `hola chao hello goodbye`,
+			expected1:  []string{"hola", "chao", "hello", "goodbye"},
+		},
+		// c one match
+		{
+			id:         "one match",
+			argRegex:   regexp.MustCompile(`[\w\d_]+`),
+			argContent: `hola ???`,
+			expected1:  []string{"hola"},
+		},
+		// c one match, not at start
+		{
+			id:         "one match, not at start",
+			argRegex:   regexp.MustCompile(`[\w\d_]+`),
+			argContent: `?.ola`,
+			expected1:  []string{"ola"},
+		},
+		// c no matches
+		{
+			id:         "no matches",
+			argRegex:   regexp.MustCompile(`[\w\d_]+`),
+			argContent: `?.`,
+			expected1:  []string{},
+		},
+		// c error on groups
+		{
+			id:          "error on groups",
+			argRegex:    regexp.MustCompile(`([\w\d_]+)`),
+			argContent:  `?.`,
+			expectedErr: true,
+		},
+		// c error on named groups
+		{
+			id:          "error on named groups",
+			argRegex:    regexp.MustCompile(`(?P<a_group>[\w\d_]+)`),
+			argContent:  `?.`,
+			expectedErr: true,
+		},
+	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
 			res1, err := getValueManyMatches(tt.argRegex, tt.argContent)
@@ -301,11 +427,47 @@ type getValueOneMatchTestStruct struct {
 }
 
 func TestGetValueOneMatch(t *testing.T) {
-	defaultVerify := func(t *testing.T, testCase getValueOneMatchTestStruct, result1 string, err error) {
+	defaultVerify := func(t *testing.T, testCase getValueOneMatchTestStruct, result1 string) {
 		assert.Equal(t, testCase.expected1, result1)
 	}
 
-	tests := []getValueOneMatchTestStruct{}
+	tests := []getValueOneMatchTestStruct{
+		// c one match
+		{
+			id:         "one match",
+			argRegex:   regexp.MustCompile(`[\w\d_]+`),
+			argContent: `hola chao hello goodbye`,
+			expected1:  "hola",
+		},
+		// c one match, not at start
+		{
+			id:         "one match, not at start",
+			argRegex:   regexp.MustCompile(`[\w\d_]+`),
+			argContent: `?.ola chao hello goodbye`,
+			expected1:  "ola",
+		},
+		// c no matches
+		{
+			id:         "no matches",
+			argRegex:   regexp.MustCompile(`[\w\d_]+`),
+			argContent: `?.`,
+			expected1:  "",
+		},
+		// c error on groups
+		{
+			id:          "error on groups",
+			argRegex:    regexp.MustCompile(`([\w\d_]+)`),
+			argContent:  `?.`,
+			expectedErr: true,
+		},
+		// c error on named groups
+		{
+			id:          "error on named groups",
+			argRegex:    regexp.MustCompile(`(?P<a_group>[\w\d_]+)`),
+			argContent:  `?.`,
+			expectedErr: true,
+		},
+	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
 			res1, err := getValueOneMatch(tt.argRegex, tt.argContent)
@@ -320,7 +482,7 @@ func TestGetValueOneMatch(t *testing.T) {
 			if tt.verify != nil {
 				tt.verify(t, tt, res1, err)
 			} else {
-				defaultVerify(t, tt, res1, err)
+				defaultVerify(t, tt, res1)
 			}
 		})
 	}
@@ -413,7 +575,77 @@ func TestParse(t *testing.T) {
 		assert.Equal(t, testCase.expected1, result1)
 	}
 
-	tests := []ParseTestStruct{}
+	tests := []ParseTestStruct{
+		{
+			id: "example1",
+			argNodes: map[string]RegexTreeNode{
+				"functions": {
+					Regex:    `func (?P<name>[\w\d_]+)\((?P<arguments>.*)\)\s+\(?(?P<return_values>[\w\d\.\[\]\*,\s]+)\)?\s*{`,
+					MatchAll: true,
+					Children: map[string]RegexTreeNode{
+						"arguments": {
+							Regex:    `(?P<name>[\w\d_]+) +(?P<type>[\w\d\[\]\.\*_]+)`,
+							MatchAll: true,
+						},
+						"return_values": {
+							Regex:    `(?P<type>[\w\d\[\]\.\*_]+)`,
+							MatchAll: true,
+						},
+					},
+				},
+			},
+			argContent: `package parse
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+func ParseFunctionGo(content string) ([]Function, error) {
+	// ...
+}
+
+func parseArgumentsGo(content string) ([]Argument, error) {
+	// ...
+}
+
+func parseReturnValuesGo(content string) ([]ReturnValue, error) {
+	// ...
+}`,
+			verify: func(t *testing.T, testCase ParseTestStruct, result1 map[string]interface{}) {
+				out, err := yaml.Marshal(&result1)
+				assert.NoError(t, err)
+				assert.Equal(
+					t,
+					`functions:
+    - arguments:
+        - name: content
+          type: string
+      name: ParseFunctionGo
+      return_values:
+        - type: '[]Function'
+        - type: error
+    - arguments:
+        - name: content
+          type: string
+      name: parseArgumentsGo
+      return_values:
+        - type: '[]Argument'
+        - type: error
+    - arguments:
+        - name: content
+          type: string
+      name: parseReturnValuesGo
+      return_values:
+        - type: '[]ReturnValue'
+        - type: error
+`,
+					string(out),
+				)
+			},
+		},
+	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
 			res1, err := Parse(tt.argNodes, tt.argContent)
