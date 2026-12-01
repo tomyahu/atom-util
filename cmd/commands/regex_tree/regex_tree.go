@@ -128,7 +128,16 @@ func parseLeafNode(node RegexTreeNode, content string) (interface{}, error) {
 
 	if hasGroups {
 		if node.MatchAll {
-			return getListManyMatches(regex, content)
+			values, err := getListManyMatches(regex, content)
+			if regex.NumSubexp() == 1 {
+				newValues := []string{}
+				for _, value := range values {
+					newValues = append(newValues, value[0])
+				}
+				return newValues, err
+			}
+
+			return values, err
 		} else {
 			return getListOneMatch(regex, content)
 		}
@@ -161,7 +170,7 @@ func parseNode(node RegexTreeNode, content string) (interface{}, error) {
 		result := map[string]interface{}{}
 		match := regex.FindStringSubmatch(content)
 
-		for name, child := range node.Children {
+		for _, name := range names {
 			index := regex.SubexpIndex(name)
 			if index == -1 {
 				fmt.Printf("could not find value for group '%s' in regex '%s'", name, regex.String())
@@ -169,6 +178,11 @@ func parseNode(node RegexTreeNode, content string) (interface{}, error) {
 			}
 
 			newContent := match[index]
+			child, ok := node.Children[name]
+			if !ok {
+				result[name] = newContent
+			}
+
 			val, err := parseNode(child, newContent)
 			if err != nil {
 				return nil, fmt.Errorf("could not parse node: %w", err)

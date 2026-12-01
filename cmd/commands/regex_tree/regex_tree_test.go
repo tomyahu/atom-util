@@ -645,6 +645,31 @@ func parseReturnValuesGo(content string) ([]ReturnValue, error) {
 				)
 			},
 		},
+		{
+			id: "example2",
+			argNodes: map[string]RegexTreeNode{
+				"imports": {
+					Regex:    `(?:import '(.*?)')`,
+					MatchAll: true,
+				},
+			},
+			argContent: `import 'package:copy_paste_notes/consts.dart';
+import 'package:copy_paste_notes/domain/entities.dart';
+import 'package:flutter/material.dart';`,
+			verify: func(t *testing.T, testCase ParseTestStruct, result1 map[string]interface{}) {
+				out, err := yaml.Marshal(&result1)
+				assert.NoError(t, err)
+				assert.Equal(
+					t,
+					`imports:
+    - package:copy_paste_notes/consts.dart
+    - package:copy_paste_notes/domain/entities.dart
+    - package:flutter/material.dart
+`,
+					string(out),
+				)
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
