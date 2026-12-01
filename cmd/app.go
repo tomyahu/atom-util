@@ -11,6 +11,7 @@ func App() *cli.Command {
 			commands.FindCommand,
 			commands.InsertCommand,
 			commands.DiffToAtomCommand,
+			commands.RegexTreeParse,
 			// ! Register commands
 		},
 	}

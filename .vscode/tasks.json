@@ -16,5 +16,12 @@
 				"rm $TMPFILE;"
 			]
 		},
+	],
+	"inputs": [
+		{
+			"id": "input_file",
+			"description": "The file to take as input",
+			"type": "promptString",
+		}
 	]
 }
