@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"io"
 	"testing"
 
 	"example.com/atom-util/cmd/mocks"
@@ -10,16 +11,18 @@ import (
 type insertTextAtFileLineTestStruct struct {
 	id                  string
 	argText             string
-	argFile             *mocks.StringReadWriter
+	argFile             io.Reader
 	argLine             int
 	argInsertBeforeLine bool
+	expected1           string
 	expectedErr         bool
 	errContains         string
-	verify              func(t *testing.T, testCase insertTextAtFileLineTestStruct, err error)
+	verify              func(t *testing.T, testCase insertTextAtFileLineTestStruct, result1 string, err error)
 }
 
 func TestInsertTextAtFileLine(t *testing.T) {
-	defaultVerify := func(t *testing.T, testCase insertTextAtFileLineTestStruct, err error) {
+	defaultVerify := func(t *testing.T, testCase insertTextAtFileLineTestStruct, result1 string, err error) {
+		assert.Equal(t, testCase.expected1, result1)
 	}
 
 	tests := []insertTextAtFileLineTestStruct{
@@ -30,9 +33,7 @@ func TestInsertTextAtFileLine(t *testing.T) {
 			argFile:             mocks.NewStringReadWriter("hello\ngoodbye"),
 			argLine:             1,
 			argInsertBeforeLine: false,
-			verify: func(t *testing.T, testCase insertTextAtFileLineTestStruct, err error) {
-				assert.Equal(t, "hello\nhello2\ngoodbye", testCase.argFile.Data)
-			},
+			expected1:           "hello\nhello2\ngoodbye",
 		},
 		// c happy path insert before line
 		{
@@ -41,9 +42,7 @@ func TestInsertTextAtFileLine(t *testing.T) {
 			argFile:             mocks.NewStringReadWriter("hello\ngoodbye"),
 			argLine:             1,
 			argInsertBeforeLine: true,
-			verify: func(t *testing.T, testCase insertTextAtFileLineTestStruct, err error) {
-				assert.Equal(t, "hello2\nhello\ngoodbye", testCase.argFile.Data)
-			},
+			expected1:           "hello2\nhello\ngoodbye",
 		},
 		// c append at last line
 		{
@@ -52,9 +51,7 @@ func TestInsertTextAtFileLine(t *testing.T) {
 			argFile:             mocks.NewStringReadWriter("hello\ngoodbye"),
 			argLine:             0,
 			argInsertBeforeLine: false,
-			verify: func(t *testing.T, testCase insertTextAtFileLineTestStruct, err error) {
-				assert.Equal(t, "hello\ngoodbye\nhello2", testCase.argFile.Data)
-			},
+			expected1:           "hello\ngoodbye\nhello2",
 		},
 		// c prepend to last line
 		{
@@ -63,9 +60,7 @@ func TestInsertTextAtFileLine(t *testing.T) {
 			argFile:             mocks.NewStringReadWriter("hello\ngoodbye"),
 			argLine:             0,
 			argInsertBeforeLine: true,
-			verify: func(t *testing.T, testCase insertTextAtFileLineTestStruct, err error) {
-				assert.Equal(t, "hello\nhello2\ngoodbye", testCase.argFile.Data)
-			},
+			expected1:           "hello\nhello2\ngoodbye",
 		},
 		// c fail on read
 		{
@@ -76,19 +71,10 @@ func TestInsertTextAtFileLine(t *testing.T) {
 			argInsertBeforeLine: true,
 			expectedErr:         true,
 		},
-		// c fail on write
-		{
-			id:                  "fail on write",
-			argText:             "hello2",
-			argFile:             mocks.NewStringReadWriterFail("hello\ngoodbye", false, true),
-			argLine:             0,
-			argInsertBeforeLine: true,
-			expectedErr:         true,
-		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
-			err := insertTextAtFileLine(tt.argText, tt.argFile, tt.argLine, tt.argInsertBeforeLine)
+			res1, err := insertTextAtFileLine(tt.argText, tt.argFile, tt.argLine, tt.argInsertBeforeLine)
 
 			if tt.expectedErr {
 				assert.Error(t, err)
@@ -98,9 +84,9 @@ func TestInsertTextAtFileLine(t *testing.T) {
 
 			assert.NoError(t, err)
 			if tt.verify != nil {
-				tt.verify(t, tt, err)
+				tt.verify(t, tt, res1, err)
 			} else {
-				defaultVerify(t, tt, err)
+				defaultVerify(t, tt, res1, err)
 			}
 		})
 	}

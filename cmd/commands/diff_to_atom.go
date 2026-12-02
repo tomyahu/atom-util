@@ -181,16 +181,17 @@ func saveModifiedBlockInAtom(data insertBlockScriptData, tmp_folder_script_file 
 		pattern = "_____"
 		if add_uuid_comments {
 			pattern = getCommentByExtension(filepath.Ext(data.TargetFileName)) + " ! " + uuid.NewString()
-			file, err := os.OpenFile(data.TargetFileName, os.O_RDWR, os.ModePerm)
+			file, err := os.OpenFile(data.TargetFileName, os.O_RDONLY, os.ModePerm)
 			if err != nil {
 				return false, fmt.Errorf("could not open file '%s': %w", data.TargetFileName, err)
 			}
 			defer file.Close() //nolint:errcheck
 
-			err = insertTextAtFileLine(pattern, file, data.BlockStartLine+1, true)
+			newFileContent, err := insertTextAtFileLine(pattern, file, data.BlockStartLine+1, true)
 			if err != nil {
 				return false, fmt.Errorf("could not insert text at target file: %w", err)
 			}
+			os.WriteFile(data.TargetFileName, []byte(newFileContent), os.ModePerm)
 			addedComment = true
 		}
 	}

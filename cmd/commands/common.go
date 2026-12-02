@@ -28,10 +28,10 @@ OPTIONS:{{template "visibleFlagCategoryTemplate" .}}{{else if .VisibleFlags}}
 OPTIONS:{{template "visibleFlagTemplate" .}}{{end}}
 `
 
-func insertTextAtFileLine(text string, file io.ReadWriter, line int, insertBeforeLine bool) error {
+func insertTextAtFileLine(text string, file io.Reader, line int, insertBeforeLine bool) (string, error) {
 	targetOriginalData, err := io.ReadAll(file)
 	if err != nil {
-		return fmt.Errorf("could not read from target file: %w", err)
+		return "", fmt.Errorf("could not read from target file: %w", err)
 	}
 	splittedTargetOriginalData := strings.Split(string(targetOriginalData), "\n")
 
@@ -56,12 +56,7 @@ func insertTextAtFileLine(text string, file io.ReadWriter, line int, insertBefor
 		}
 	}
 
-	_, err = io.WriteString(file, strings.Join(result, "\n"))
-	if err != nil {
-		return fmt.Errorf("failed to override target file: %w", err)
-	}
-
-	return nil
+	return strings.Join(result, "\n"), nil
 }
 
 func getLineContent(data string, line int) (string, error) {

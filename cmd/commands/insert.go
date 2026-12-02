@@ -70,10 +70,11 @@ var InsertCommand = &cli.Command{
 			return fmt.Errorf("could not open file '%s': %w", targetFilePath, err)
 		}
 
-		err = insertTextAtFileLine(dataToInsert, targetFile, line, cmd.Bool("insert_before_line"))
+		newFileContent, err := insertTextAtFileLine(dataToInsert, targetFile, line, cmd.Bool("insert_before_line"))
 		if err != nil {
-			return err
+			return fmt.Errorf("could not insert text at target file: %w", err)
 		}
+		os.WriteFile(targetFilePath, []byte(newFileContent), os.ModePerm)
 
 		return nil
 	},
