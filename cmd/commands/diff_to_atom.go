@@ -91,11 +91,16 @@ var DiffToAtomCommand = &cli.Command{
 			return fmt.Errorf("could not create tmp_folder: %w", err)
 		}
 
-		tmp_folder_script_file, err := os.OpenFile(atom_path+"/tmp_folder/script.sh", os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0644)
+		tmp_folder_script_file, err := os.OpenFile(atom_path+"/tmp_folder/script.sh", os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0755)
 		if err != nil {
 			return fmt.Errorf("could not create tmp_folder script file: %w", err)
 		}
 		defer tmp_folder_script_file.Close() //nolint:errcheck
+
+		_, err = tmp_folder_script_file.WriteString("#!/bin/bash\n")
+		if err != nil {
+			return fmt.Errorf("could not create initial code for tmp_folder script file: %w", err)
+		}
 
 		err = createCopierYml(atom_path)
 		if err != nil {
@@ -108,7 +113,7 @@ var DiffToAtomCommand = &cli.Command{
 
 		for file_index, diffFile := range parsedGitDiff.ModifiedFiles {
 			if diffFile.IsNewFile {
-				file_name := atom_path + "/" + diffFile.TargetFile
+				file_name := atom_path + "/" + diffFile.TargetFile + ".jinja"
 				err = saveNewFileInAtom(diffFile.Blocks[0].Body, file_name)
 				if err != nil {
 					return err
@@ -119,7 +124,7 @@ var DiffToAtomCommand = &cli.Command{
 			} else {
 				lineOffset := 0
 				for b_index, block := range diffFile.Blocks {
-					file_name := fmt.Sprintf("%s/tmp_folder/%d_%d_%s", atom_path, file_index, b_index, filepath.Base(diffFile.TargetFile))
+					file_name := fmt.Sprintf("%s/tmp_folder/%d_%d_%s.jinja", atom_path, file_index, b_index, filepath.Base(diffFile.TargetFile))
 
 					diffOffset := block.NewEndLine
 					if cmd.Bool("previous_commit") {
