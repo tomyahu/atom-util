@@ -2,6 +2,7 @@ package diff_to_atom
 
 type GitDiffBlock struct {
 	OldStartLine int
+	NewEndLine   int
 	Body         string
 }
 

@@ -10,6 +10,7 @@ import (
 var fileRegex = regexp.MustCompile(`\nindex [\d\w]+\.\.[\d\w]+(?: \d+)?\n--- (.*)\n\+\+\+ b/(.*)\n((:?.*\n)+?)diff`)
 var blockHeaderRegex = regexp.MustCompile(`@@ -(\d+),(\d+) \+(\d+)(?:,(\d+))? .*`)
 var plusRegex = regexp.MustCompile(`^\+`)
+var minusRegex = regexp.MustCompile(`^\-`)
 
 // Parses a git diff
 func ParseDiffFile(diffContent string) (*GitDiff, error) {
@@ -62,23 +63,30 @@ func parseFileDiffBlocks(gitDiffFileBody string) ([]GitDiffBlock, error) {
 			return nil, fmt.Errorf("could not extract old start block: %w", err)
 		}
 
-		result = append(result, parseBlockBody(blockLines[1:], oldStartBlock)...)
+		newStartBlock, err := strconv.Atoi(headerMatch[3])
+		if err != nil {
+			return nil, fmt.Errorf("could not extract new start block: %w", err)
+		}
+
+		result = append(result, parseBlockBody(blockLines[1:], oldStartBlock, newStartBlock)...)
 	}
 
 	return result, nil
 }
 
 // Parses the body of a git diff block
-func parseBlockBody(blockBodyLines []string, oldBlockStart int) []GitDiffBlock {
+func parseBlockBody(blockBodyLines []string, oldBlockStart int, newStartBlock int) []GitDiffBlock {
 	blocks := []GitDiffBlock{}
 	previousPlusLine := false
 	currentBody := []string{}
+	lines_added := 0
 	for _, lineContent := range blockBodyLines {
 		if !plusRegex.MatchString(lineContent) {
 			if previousPlusLine {
 				previousPlusLine = false
 				blocks = append(blocks, GitDiffBlock{
 					OldStartLine: oldBlockStart,
+					NewEndLine:   newStartBlock + lines_added,
 					Body:         strings.Join(currentBody, "\n"),
 				})
 				currentBody = []string{}
@@ -90,12 +98,17 @@ func parseBlockBody(blockBodyLines []string, oldBlockStart int) []GitDiffBlock {
 			currentBody = append(currentBody, lineToAdd)
 			previousPlusLine = true
 		}
+		if !minusRegex.MatchString(lineContent) {
+			lines_added++
+		}
 	}
 	if previousPlusLine {
 		blocks = append(blocks, GitDiffBlock{
 			OldStartLine: oldBlockStart,
+			NewEndLine:   newStartBlock + lines_added,
 			Body:         strings.Join(currentBody, "\n"),
 		})
+
 	}
 
 	return blocks
