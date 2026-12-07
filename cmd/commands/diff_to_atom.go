@@ -65,6 +65,12 @@ var DiffToAtomCommand = &cli.Command{
 			Value:   false,
 			Aliases: []string{"c"},
 		},
+		&cli.BoolFlag{
+			Name:    "previous_commit",
+			Usage:   "Create comments assuming you are in the previous commit from a change, as opposed to the same commit (by default).",
+			Value:   false,
+			Aliases: []string{"p"},
+		},
 	},
 	Action: func(ctx context.Context, cmd *cli.Command) error {
 		diff_file := cmd.StringArg("diff_file")
@@ -114,8 +120,14 @@ var DiffToAtomCommand = &cli.Command{
 				lineOffset := 0
 				for b_index, block := range diffFile.Blocks {
 					file_name := fmt.Sprintf("%s/tmp_folder/%d_%d_%s", atom_path, file_index, b_index, filepath.Base(diffFile.TargetFile))
+
+					diffOffset := block.NewEndLine
+					if cmd.Bool("previous_commit") {
+						diffOffset = block.OldStartLine
+					}
+
 					addedOffset, err := saveModifiedBlockInAtom(insertBlockScriptData{
-						BlockStartLine: block.OldStartLine + lineOffset - 1,
+						BlockStartLine: diffOffset + lineOffset - 1,
 						BlockContent:   block.Body,
 						Filename:       file_name,
 						TargetFileName: diffFile.TargetFile,

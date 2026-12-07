@@ -132,14 +132,17 @@ func TestParseFileDiffBlocks(t *testing.T) {
 			expected_res1: []GitDiffBlock{
 				{
 					OldStartLine: 7,
+					NewEndLine:   9,
 					Body:         `// goodbye`,
 				},
 				{
 					OldStartLine: 16,
+					NewEndLine:   19,
 					Body:         `	// hello`,
 				},
 				{
 					OldStartLine: 18,
+					NewEndLine:   23,
 					Body: `	// hello 2
 	// hello 2`,
 				},
@@ -158,14 +161,17 @@ func TestParseFileDiffBlocks(t *testing.T) {
 			expected_res1: []GitDiffBlock{
 				{
 					OldStartLine: 18,
+					NewEndLine:   22,
 					Body:         `	// hello 2`,
 				},
 				{
 					OldStartLine: 19,
+					NewEndLine:   24,
 					Body:         `	// hello 2`,
 				},
 				{
 					OldStartLine: 20,
+					NewEndLine:   26,
 					Body:         `	// hello 2`,
 				},
 			},
@@ -188,10 +194,12 @@ func TestParseFileDiffBlocks(t *testing.T) {
 			expected_res1: []GitDiffBlock{
 				{
 					OldStartLine: 14,
+					NewEndLine:   15,
 					Body:         `			commands.MyCommandCommand,`,
 				},
 				{
 					OldStartLine: 17,
+					NewEndLine:   19,
 					Body:         `	// Adding a comment here`,
 				},
 			},
@@ -214,6 +222,7 @@ func TestParseFileDiffBlocks(t *testing.T) {
 			expected_res1: []GitDiffBlock{
 				{
 					OldStartLine: 0,
+					NewEndLine:   10,
 					Body: `model:
   name: my_awesome_model
   fields:
@@ -223,6 +232,50 @@ func TestParseFileDiffBlocks(t *testing.T) {
       type: String
     - name: myfield3
       type: String`,
+				},
+			},
+		},
+		// c real test case
+		{
+			id: "test new file without new line",
+			param1: `@@ -6,15 +6,21 @@ import (
+ )
+ 
+ func App() *cli.Command {
++	// my new comment
++
+ 	commands := &cli.Command{
+ 		Commands: []*cli.Command{
+ 			commands.FindCommand,
+ 			commands.InsertCommand,
+ 			commands.DiffToAtomCommand,
++			// a comment also here
+ 			commands.RegexTreeParse,
+ 			// ! Register commands
+ 		},
+ 	}
++	// another comment
++
++	// a comment herer
+ 
+ 	return commands
+ }
+`,
+			expected_res1: []GitDiffBlock{
+				{
+					OldStartLine: 9,
+					NewEndLine:   11,
+					Body:         "\t// my new comment\n",
+				},
+				{
+					OldStartLine: 14,
+					NewEndLine:   17,
+					Body:         "\t\t\t// a comment also here",
+				},
+				{
+					OldStartLine: 18,
+					NewEndLine:   24,
+					Body:         "\t// another comment\n\n\t// a comment herer",
 				},
 			},
 		},
