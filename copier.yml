@@ -1,0 +1,26 @@
+_exclude:
+  - "pre-parse"
+
+folder_path:
+  type: str
+  help: >
+    The path of the folder to create
+  ask: true
+
+package_name:
+  type: str
+  help: >
+    The name of the go package of this file (extracted from the name of the last folder in folder_path)
+  default: "{{folder_path.split('/')[-1]}}"
+
+filename:
+  type: str
+  help: >
+    The name of the file to create
+  default: "{{package_name}}_test"
+
+functions:
+  type: yaml
+  help: >
+    The dictionary of the functions to test
+  ask: true

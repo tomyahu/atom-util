@@ -13,6 +13,7 @@ type {{function.name}}TestStruct struct {
 	{% endfor %}{% for return_value in function.return_values %}{% if not (loop.last and return_value.type == "error") %}expected{{loop.index}} {{return_value.type}}
 	{% endif %}{% endfor %}{% if returns_error %}expectedErr bool
 	errContains string{% endif %}
+	arrange     func(testCase *{{function.name}}TestStruct) (teardown func())
 	verify      func(t *testing.T, testCase {{function.name}}TestStruct{% for return_value in function.return_values %}, {% if loop.last and return_value.type == "error" %}err{% else %}result{{loop.index}}{% endif %} {{return_value.type}}{% endfor %})
 }
 
@@ -28,6 +29,11 @@ func Test{{function_name_pascal_case}}(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
+			if tt.arrange != nil {
+				teardown := tt.arrange(&tt)
+				defer teardown()
+			}
+
 			{% for return_value in function.return_values %}{% if loop.last and return_value.type == "error" %}err{% else %}res{{loop.index}}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %} := {{function.name}}({% for argument in function.arguments %}{% set argument_name_pascal_case = argument.name[0].title() + argument.name[1::]%}tt.arg{{argument_name_pascal_case}}{% if not loop.last %}, {% endif %}{% endfor %})
 
 			{% if returns_error %}if tt.expectedErr {
