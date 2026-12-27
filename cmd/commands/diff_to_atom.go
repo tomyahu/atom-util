@@ -124,7 +124,7 @@ var DiffToAtomCommand = &cli.Command{
 			} else {
 				lineOffset := 0
 				for b_index, block := range diffFile.Blocks {
-					file_name := fmt.Sprintf("%s/tmp_folder/%d_%d_%s.jinja", atom_path, file_index, b_index, filepath.Base(diffFile.TargetFile))
+					file_name := fmt.Sprintf("%s/tmp_folder/%d_%d_%s", atom_path, file_index, b_index, filepath.Base(diffFile.TargetFile))
 
 					diffOffset := block.NewEndLine
 					if cmd.Bool("previous_commit") {
@@ -213,7 +213,11 @@ func saveModifiedBlockInAtom(data insertBlockScriptData, tmp_folder_script_file 
 		}
 	}
 
-	file, err := os.OpenFile(data.Filename, os.O_WRONLY|os.O_CREATE, 0644)
+	file, err := os.OpenFile(
+		fmt.Sprintf("%s.jinja", data.Filename),
+		os.O_WRONLY|os.O_CREATE,
+		0644,
+	)
 	if err != nil {
 		return addedComment, fmt.Errorf("could not create output block file '%s': %w", data.Filename, err)
 	}
